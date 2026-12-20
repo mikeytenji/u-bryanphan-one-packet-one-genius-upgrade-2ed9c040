@@ -39,11 +39,19 @@ SENSORY_WORDS = ["glossy", "red", "fragrant", "crunchy", "savory", "springy"]
 
 # Rival upgrade ingredients that must never creep in. The brief asks for
 # a single best upgrade, so naming a second one would break the entry
-# even if it sounded tasty.
+# even if it sounded tasty. The list covers every rival family that was
+# actually weighed for this entry (jammy egg and egg-yolk carbonara,
+# yolk-and-mayo emulsion, brown butter, peanut butter, scallion oil,
+# cheese, black vinegar, miso, tahini, kimchi, Kewpie, coconut milk,
+# fish sauce) plus the other common noodle add-ins a careless edit
+# might reach for. Garlic is deliberately absent: crunchy garlic is
+# part of the chili crisp itself, not a second upgrade.
 FORBIDDEN_INGREDIENTS = [
     "egg",
+    "yolk",
     "cheese",
     "mayo",
+    "kewpie",
     "butter",
     "kimchi",
     "miso",
@@ -54,6 +62,89 @@ FORBIDDEN_INGREDIENTS = [
     "sesame",
     "scallion",
     "coconut",
+    "fish",
+    "msg",
+    "truffle",
+    "lime",
+    "lemon",
+    "cilantro",
+    "basil",
+    "cream",
+    "milk",
+    "sriracha",
+    "soy",
+    "honey",
+    "sugar",
+    "bacon",
+    "spam",
+    "sausage",
+    "shrimp",
+    "tofu",
+    "mushroom",
+    "spinach",
+    "corn",
+    "onion",
+    "herb",
+    "herbs",
+    "curry",
+    "gochujang",
+    "furikake",
+    "nori",
+    "seaweed",
+    "tomato",
+    "avocado",
+    "chicken",
+    "beef",
+    "pork",
+]
+
+# Words that smuggle in a second upgrade or a second dose without
+# naming an ingredient: "plus another spoonful" breaks the single
+# upgrade rule just as surely as naming an egg does.
+SECOND_UPGRADE_SIGNALS = ["another", "plus", "second", "extra", "also"]
+
+# Vague praise a chef judge discounts. The sentence must show the bowl
+# through concrete sight, smell, texture, and taste, never claim in
+# the abstract that it is delicious or amazing, so these words are
+# banned outright rather than merely discouraged.
+VAGUE_PRAISE = [
+    "delicious",
+    "amazing",
+    "incredible",
+    "perfect",
+    "best",
+    "genius",
+    "restaurant",
+    "ultimate",
+    "yummy",
+    "tasty",
+    "flavorful",
+    "flavourful",
+    "mouthwatering",
+    "mouth-watering",
+]
+
+# The narrative arc the judge reads, in order: the action, the single
+# upgrade, the packet, the broth it transforms, then sight, smell,
+# texture, taste, and the strands the flavor clings to. Scrambling
+# this order keeps every sensory word while destroying the vivid
+# cause-and-effect the sentence wins on, so the order is vetted too.
+ORDERED_TOKENS = [
+    "stir",
+    "chili",
+    "crisp",
+    "instant",
+    "noodles",
+    "broth",
+    "glossy",
+    "red",
+    "fragrant",
+    "crunchy",
+    "savory",
+    "heat",
+    "clinging",
+    "springy",
+    "strand",
 ]
 
 
@@ -82,6 +173,17 @@ def vet(text):
         if mark in text:
             fail("unexpected sentence punctuation: " + mark)
 
+    # No clause-smuggling punctuation either. A semicolon, colon,
+    # parenthesis, bracket, or slash could bolt a second clause or a
+    # list of extra ingredients onto the sentence while keeping it
+    # technically one sentence, so the entry stays a single flowing
+    # clause joined only by its one comma.
+    for mark in [";", ":", "(", ")", "[", "]", "/"]:
+        if mark in text:
+            fail("clause punctuation not allowed: " + mark)
+    if text.count(",") != 1:
+        fail("expected exactly one comma, found " + str(text.count(",")))
+
     # No control characters. Checked by code point so the source itself
     # carries no escape sequences that could corrupt the file.
     for ch in text:
@@ -101,15 +203,58 @@ def vet(text):
     if not text.startswith("Stir one spoonful of chili crisp"):
         fail("entry must open with the upgrade action")
 
+    # Word-level checks run on whole tokens, not substrings, so a
+    # sensory word hiding inside a longer word cannot fake an anchor
+    # and a forbidden name cannot hide inside one either.
+    cleaned = lowered
+    for mark in [",", ".", ";", ":", "!", "?", "(", ")", "[", "]"]:
+        cleaned = cleaned.replace(mark, " ")
+    tokens = cleaned.split()
+
     # Every sensory anchor must survive any future edit.
     for word in SENSORY_WORDS:
-        if word not in lowered:
+        if word not in tokens:
             fail("sensory word missing: " + word)
 
-    # Single-upgrade guard: no second ingredient may join the sentence.
+    # Single-upgrade guard: no second ingredient may join the sentence,
+    # and neither may a word that adds a second upgrade or dose.
     for word in FORBIDDEN_INGREDIENTS:
-        if word in lowered:
+        if word in tokens:
             fail("second upgrade ingredient present: " + word)
+    for word in SECOND_UPGRADE_SIGNALS:
+        if word in tokens:
+            fail("second upgrade signal present: " + word)
+    if " and a " in lowered:
+        fail("second item introduced by and-a phrasing")
+
+    # Exactly one upgrade, named once, at one dose, on one packet.
+    if lowered.count("chili crisp") != 1:
+        fail("chili crisp must be named exactly once")
+    if lowered.count("instant noodles") != 1:
+        fail("instant noodles must be named exactly once")
+    if tokens.count("spoonful") != 1:
+        fail("exactly one spoonful dose must be stated")
+
+    # No vague praise: concrete sensory detail carries the sentence.
+    for word in VAGUE_PRAISE:
+        if word in tokens:
+            fail("vague praise word present: " + word)
+
+    # The narrative arc must stay in order: action, upgrade, packet,
+    # broth, sight, smell, texture, taste, clinging strands.
+    positions = []
+    for word in ORDERED_TOKENS:
+        if word not in tokens:
+            fail("ordered anchor missing: " + word)
+        positions.append(tokens.index(word))
+    for index in range(len(positions) - 1):
+        if positions[index] >= positions[index + 1]:
+            fail(
+                "sensory order broken at "
+                + ORDERED_TOKENS[index]
+                + " before "
+                + ORDERED_TOKENS[index + 1]
+            )
 
     # Density guard: the sentence should stay a full, concrete mouthful
     # of detail rather than shrinking into vague praise, while keeping

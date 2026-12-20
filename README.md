@@ -64,16 +64,21 @@ imagine, the easiest to actually do, and the most concrete to picture.
 `main.py` holds the sentence as a constant and vets it thoroughly
 before writing anything. The vetting checks that the text is 1 to 180
 characters and not only whitespace, that it is exactly one sentence
-with a single full stop at the end and no other sentence punctuation,
-that it names both the instant noodles and the chili crisp upgrade with
-its one-spoonful dose, that every sensory anchor word (glossy, red,
-fragrant, crunchy, savory, springy) is still present, that no second
-upgrade ingredient has crept in to break the single-upgrade rule, that
-there are no control characters (checked by code point), no double
-spaces, and no edge spaces, and that the sentence stays dense enough
-to carry its detail. If any check fails, the program raises an error
-and writes nothing, so a careless future edit cannot silently become
-the entry.
+with a single full stop at the end, a single comma, and no other
+sentence or clause punctuation that could bolt on a second clause,
+that it names both the instant noodles and the chili crisp upgrade
+exactly once each, at exactly one spoonful dose, that every sensory
+anchor word (glossy, red, fragrant, crunchy, savory, springy) is still
+present as a whole word, that no second upgrade ingredient from any
+rival family (egg yolk, Kewpie mayo, fish sauce, and the rest) and no
+second-dose wording has crept in to break the single-upgrade rule,
+that no vague praise word replaces the concrete detail, that the
+narrative arc stays in order (action, upgrade, packet, broth, sight,
+smell, texture, taste, clinging strands), that there are no control
+characters (checked by code point), no double spaces, and no edge
+spaces, and that the sentence stays dense enough to carry its detail.
+If any check fails, the program raises an error and writes nothing,
+so a careless future edit cannot silently become the entry.
 
 Only after every check passes does it write `entry.txt`, containing
 the sentence plus a final newline in UTF-8, into the folder named by
